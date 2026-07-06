@@ -19,6 +19,7 @@ export default function PeoplePage() {
   const [idTouched, setIdTouched] = useState(false);
   const [portraitFile, setPortraitFile] = useState(null);
   const [portraitPreview, setPortraitPreview] = useState(null);
+  const [removePortrait, setRemovePortrait] = useState(false);
   const [uploadError, setUploadError] = useState(null);
 
   useEffect(() => { fetchAll(); }, []);
@@ -71,6 +72,7 @@ export default function PeoplePage() {
     setIdTouched(false);
     setPortraitFile(null);
     setPortraitPreview(null);
+    setRemovePortrait(false);
     setUploadError(null);
   }
 
@@ -80,6 +82,14 @@ export default function PeoplePage() {
     setIdTouched(false);
     setPortraitFile(null);
     setPortraitPreview(row.portrait_url || null);
+    setRemovePortrait(false);
+    setUploadError(null);
+  }
+
+  function handleRemovePortrait() {
+    setPortraitFile(null);
+    setPortraitPreview(null);
+    setRemovePortrait(true);
     setUploadError(null);
   }
 
@@ -97,6 +107,7 @@ export default function PeoplePage() {
       return;
     }
 
+    setRemovePortrait(false);
     setPortraitFile(file);
     setPortraitPreview(URL.createObjectURL(file));
   }
@@ -107,7 +118,7 @@ export default function PeoplePage() {
     setError(null);
 
     const { id, _depth, ...fields } = modal.data;
-    let portraitUrl = fields.portrait_url || null;
+    let portraitUrl = removePortrait ? null : (fields.portrait_url || null);
 
     if (portraitFile) {
       const ext = portraitFile.name.split(".").pop();
@@ -324,7 +335,12 @@ export default function PeoplePage() {
 
             <label style={s.label}>Photo de profil <span style={s.hint}>(optionnel, 500 Ko max)</span></label>
             {portraitPreview && (
-              <img src={portraitPreview} alt="" style={{ width: 72, height: 72, borderRadius: 12, objectFit: "cover", marginBottom: 8 }} />
+              <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8 }}>
+                <img src={portraitPreview} alt="" style={{ width: 72, height: 72, borderRadius: 12, objectFit: "cover" }} />
+                <button type="button" style={{ ...s.btnSmall, ...s.btnDanger }} onClick={handleRemovePortrait}>
+                  Supprimer la photo
+                </button>
+              </div>
             )}
             <input
               style={s.input}
