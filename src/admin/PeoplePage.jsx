@@ -17,6 +17,9 @@ export default function PeoplePage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [idTouched, setIdTouched] = useState(false);
+  const [portraitFile, setPortraitFile] = useState(null);
+  const [portraitPreview, setPortraitPreview] = useState(null);
+  const [uploadError, setUploadError] = useState(null);
 
   useEffect(() => { fetchAll(); }, []);
 
@@ -66,12 +69,36 @@ export default function PeoplePage() {
     setModal({ mode: "add", data: base });
     setError(null);
     setIdTouched(false);
+    setPortraitFile(null);
+    setPortraitPreview(null);
+    setUploadError(null);
   }
 
   function openEdit(row) {
     setModal({ mode: "edit", data: { ...row, parent_id: row.parent_id || "", portrait_url: row.portrait_url || "", phone_fixed: row.phone_fixed || "", phone_mobile: row.phone_mobile || "" } });
     setError(null);
     setIdTouched(false);
+    setPortraitFile(null);
+    setPortraitPreview(row.portrait_url || null);
+    setUploadError(null);
+  }
+
+  function handlePortraitChange(file) {
+    setUploadError(null);
+
+    if (!file) {
+      setPortraitFile(null);
+      return;
+    }
+
+    const maxSize = 500 * 1024; // 500 Ko
+    if (file.size > maxSize) {
+      setUploadError("Image trop lourde (500 Ko maximum).");
+      return;
+    }
+
+    setPortraitFile(file);
+    setPortraitPreview(URL.createObjectURL(file));
   }
 
   async function handleSave(e) {
@@ -80,10 +107,30 @@ export default function PeoplePage() {
     setError(null);
 
     const { id, _depth, ...fields } = modal.data;
+    let portraitUrl = fields.portrait_url || null;
+
+    if (portraitFile) {
+      const ext = portraitFile.name.split(".").pop();
+      const path = `${id}-${Date.now()}.${ext}`;
+
+      const { error: uploadErr } = await supabase.storage
+        .from("portraits")
+        .upload(path, portraitFile, { upsert: true });
+
+      if (uploadErr) {
+        setError(`Erreur upload photo : ${uploadErr.message}`);
+        setSaving(false);
+        return;
+      }
+
+      const { data: publicUrlData } = supabase.storage.from("portraits").getPublicUrl(path);
+      portraitUrl = publicUrlData.publicUrl;
+    }
+
     const payload = {
       ...fields,
       parent_id: fields.parent_id || null,
-      portrait_url: fields.portrait_url || null,
+      portrait_url: portraitUrl,
       subsidiary_id: fields.subsidiary_id || null,
     };
 
@@ -275,13 +322,21 @@ export default function PeoplePage() {
               </>
             )}
 
-            <label style={s.label}>URL portrait <span style={s.hint}>(optionnel)</span></label>
-            <input style={s.input} value={modal.data.portrait_url} onChange={(e) => update("portrait_url", e.target.value)}
-              placeholder="https://…" />
+            <label style={s.label}>Photo de profil <span style={s.hint}>(optionnel, 500 Ko max)</span></label>
+            {portraitPreview && (
+              <img src={portraitPreview} alt="" style={{ width: 72, height: 72, borderRadius: 12, objectFit: "cover", marginBottom: 8 }} />
+            )}
+            <input
+              style={s.input}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              onChange={(e) => handlePortraitChange(e.target.files?.[0] || null)}
+            />
+            {uploadError && <p style={{ ...s.formError, marginTop: 6 }}>{uploadError}</p>}
 
             <div style={s.formActions}>
               <button type="button" style={s.btnSecondary} onClick={() => setModal(null)}>Annuler</button>
-              <button type="submit" style={s.btnPrimary} disabled={saving}>{saving ? "Enregistrement…" : "Enregistrer"}</button>
+              <button type="submit" style={s.btnPrimary} disabled={saving || !!uploadError}>{saving ? "Enregistrement…" : "Enregistrer"}</button>
             </div>
           </form>
         </Modal>

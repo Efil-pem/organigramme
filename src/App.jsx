@@ -3,9 +3,7 @@ import { OrgChart } from "d3-org-chart";
 import * as d3 from "d3";
 import { loadOrgData } from "./data/loadOrgData.js";
 
-function makePortrait(id) {
-  return `https://thispersondoesnotexist.com/?pers=${encodeURIComponent(id)}`;
-}
+const PORTRAIT_PLACEHOLDER = "/avatar-placeholder.svg";
 
 function normalizeChartDatum(value) {
   if (!value) return null;
@@ -23,7 +21,7 @@ function getAllPeopleForSearch(orgData) {
     ...person,
     subsidiaryId: null,
     subsidiaryName: "Groupe",
-    portrait: person.portrait || makePortrait(person.id),
+    portrait: person.portrait || PORTRAIT_PLACEHOLDER,
   }));
 
   const employees = Object.entries(orgData.employeesBySubsidiary).flatMap(([subsidiaryId, persons]) => {
@@ -333,7 +331,7 @@ function EmployeePanel({ selected, onClose }) {
           {isPerson && (
             <img
               className="panel-portrait"
-              src={selected.portrait || makePortrait(selected.id)}
+              src={selected.portrait || PORTRAIT_PLACEHOLDER}
               alt=""
               referrerPolicy="no-referrer"
             />
@@ -385,7 +383,7 @@ function OrgChartView({ data, onNodeClick, chartApiRef, activeNodeId }) {
 
   useEffect(() => {
     const container = containerRef.current;
-    if (!container) return undefined;
+    if (!container || container.offsetWidth === 0) return undefined;
 
     if (!chartRef.current) {
       chartRef.current = new OrgChart();
@@ -429,9 +427,10 @@ function OrgChartView({ data, onNodeClick, chartApiRef, activeNodeId }) {
       .render();
 
     chartRef.current.expandAll().fit();
-    //chartRef.current.fit(); ==> Version repliée
-    //chartRef.current.initialZoom(0.7).expandAll(); ==> Version zoomée
+    // Option B (repliée) : chartRef.current.fit();
+    // Option A (zoomée) : chartRef.current.initialZoom(0.7).expandAll();
 
+      
     function handleDelegatedClick(event) {
       const button = event.target.closest?.(".node-button");
       if (!button || !container.contains(button)) return;
